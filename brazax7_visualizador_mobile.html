@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brazax7 • Visualizador Mobile</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 16px;
+    background: #080c10; color: #e8edf2;
+    font: 13px/1.35 Arial, sans-serif;
+  }
+  .panel {
+    width: min(100%, 390px); margin: 0 auto; padding: 10px;
+    background: rgba(17,24,32,.97);
+    border: 1px solid rgba(0,229,255,.25);
+    border-radius: 14px; box-shadow: 0 14px 32px rgba(0,0,0,.45);
+  }
+  .brand {
+    width: 100%; padding: 8px; margin: 0 0 8px;
+    color: #00e5ff; background: rgba(0,229,255,.08);
+    border: 1px solid rgba(0,229,255,.2); border-radius: 9px;
+    font-weight: 800; text-align: center; cursor: pointer;
+  }
+  .content.hidden { display: none; }
+  .stage {
+    height: min(55vh, 440px); min-height: 220px;
+    overflow: hidden; display: flex; align-items: center;
+    justify-content: center; position: relative;
+    background: #080c10; border: 1px solid #263542;
+    border-radius: 10px; touch-action: none;
+  }
+  #preview {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+    transform-origin: center; user-select: none;
+    -webkit-user-drag: none;
+  }
+  .placeholder { color: #8998a5; text-align: center; padding: 16px; }
+  .file { display: block; width: 100%; margin: 9px 0 6px; font-size: 12px; }
+  button {
+    border: 1px solid rgba(0,229,255,.22); border-radius: 8px;
+    background: #111820; color: #e8edf2; padding: 8px;
+    font-weight: 700; cursor: pointer; min-height: 32px;
+  }
+  button:active { transform: scale(.97); }
+  .select {
+    width: 100%; margin: 2px 0 6px; padding: 10px;
+    border: 0; border-radius: 10px;
+    background: linear-gradient(135deg,#00ff88,#00b060);
+    color: #04121a; font-weight: 800;
+  }
+  .delete {
+    width: 100%; margin: 0 0 7px;
+    color: #ff6680; border-color: rgba(255,68,102,.35);
+    background: rgba(255,68,102,.14);
+  }
+  .module {
+    margin-top: 8px; padding: 8px;
+    border-radius: 10px; background: #161e28;
+    border: 1px solid rgba(0,229,255,.12);
+  }
+  .module-title {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 6px;
+    color: #b8c4cf; font-size: 11px; font-weight: 700;
+  }
+  .value { color: #00e5ff; font-variant-numeric: tabular-nums; }
+  .step-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .step-row button:last-child {
+    color: #00e5ff; background: rgba(0,229,255,.14);
+    border-color: rgba(0,229,255,.35);
+  }
+  .joystick-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .joystick-head {
+    width: 100%; display: flex; justify-content: space-between;
+    color: #b8c4cf; font-size: 11px; font-weight: 700;
+  }
+  #joyPad {
+    width: 92px; height: 92px; position: relative;
+    border-radius: 50%;
+    background: radial-gradient(circle at center,rgba(0,229,255,.12),#111820 75%);
+    border: 1px solid rgba(0,229,255,.3);
+    touch-action: none; user-select: none;
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%;
+    width: 28px; height: 28px; margin: -14px;
+    border-radius: 50%; pointer-events: none;
+    background: linear-gradient(135deg,#00e5ff,#0099cc);
+    border: 2px solid #e8edf2;
+    box-shadow: 0 4px 12px rgba(0,229,255,.35);
+  }
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center;
+    color: #c9d3dc; font-size: 12px;
+  }
+  input[type=checkbox] { accent-color: #00e5ff; }
+  #status { min-height: 17px; margin: 8px 1px 0; color: #00e5ff; font-size: 11px; }
+  .note { color: #71818e; font-size: 10px; margin: 8px 1px 0; }
+</style>
+</head>
+<body>
+<main class="panel" id="panel">
+  <button class="brand" id="minimize" type="button">Brazax7 ▾</button>
+  <div class="content" id="content">
+    <div class="stage" id="stage">
+      <img id="preview" alt="Prévia da imagem" hidden>
+      <span class="placeholder" id="placeholder">Selecione uma imagem para visualizar e ajustar</span>
+    </div>
+
+    <input class="file" id="file" type="file" accept="image/*">
+    <button class="select" id="choose" type="button">⊕ Selecionar Foto</button>
+    <button class="delete" id="remove" type="button" hidden>✕ Excluir</button>
+
+    <section class="module joystick-wrap">
+      <div class="joystick-head"><span>❖ Joystick de prévia</span><span class="value" id="coords">0, 0</span></div>
+      <div id="joyPad" aria-label="Controle de posição da imagem"><div id="knob"></div></div>
+      <div class="note">Arraste o controle para deslocar a imagem nesta prévia.</div>
+    </section>
+
+    <section class="module toggle-row">
+      <label for="liveMove">◎ Movimentação suave</label>
+      <input id="liveMove" type="checkbox">
+    </section>
+
+    <section class="module">
+      <div class="module-title"><span>🔍 Zoom</span><span class="value" id="zoomValue">1.00×</span></div>
+      <div class="step-row"><button id="zoomMinus" type="button">−</button><button id="zoomPlus" type="button">+</button></div>
+    </section>
+
+    <section class="module">
+      <div class="module-title"><span>✦ Ruído visual</span><span class="value" id="noiseValue">0</span></div>
+      <div class="step-row"><button id="noiseMinus" type="button">−</button><button id="noisePlus" type="button">+</button></div>
+    </section>
+
+    <div class="step-row" style="margin-top:8px">
+      <button id="reset" type="button">Centralizar / Resetar</button>
+      <button id="rotate" type="button">Girar 90°</button>
+    </div>
+    <p id="status" role="status"></p>
+    <p class="note">Ferramenta independente: os controles alteram apenas a imagem exibida nesta página. Não acessa nem modifica câmera, vídeo ou sistemas de verificação de terceiros.</p>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const panel = $('panel'), content = $('content'), img = $('preview');
+  const fileInput = $('file'), placeholder = $('placeholder');
+  const stage = $('stage'), knob = $('knob'), joyPad = $('joyPad');
+  let objectUrl = null, zoom = 1, rotation = 0, noise = 0;
+  let offsetX = 0, offsetY = 0, dragging = false, raf = 0;
+  let livePhase = 0, minimized = false;
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function render() {
+    img.style.transform = `translate(${offsetX}px,${offsetY}px) scale(${zoom}) rotate(${rotation}deg)`;
+    $('zoomValue').textContent = zoom.toFixed(2) + '×';
+    $('noiseValue').textContent = String(noise);
+    $('coords').textContent = `${Math.round(offsetX)}, ${Math.round(offsetY)}`;
+  }
+  function setJoystick(dx, dy) {
+    const max = 28, distance = Math.hypot(dx, dy);
+    if (distance > max) { dx = dx / distance * max; dy = dy / distance * max; }
+    knob.style.transform = `translate(${dx}px,${dy}px)`;
+    offsetX = Math.round(dx / max * 70);
+    offsetY = Math.round(dy / max * 70);
+    render();
+  }
+  function pointerPosition(e) {
+    const r = joyPad.getBoundingClientRect();
+    setJoystick(e.clientX - (r.left + r.width/2), e.clientY - (r.top + r.height/2));
+  }
+
+  $('minimize').addEventListener('click', () => {
+    minimized = !minimized;
+    content.classList.toggle('hidden', minimized);
+    $('minimize').textContent = minimized ? 'Brazax7 ▸' : 'Brazax7 ▾';
+    panel.style.width = minimized ? '150px' : '';
+  });
+  $('choose').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { $('status').textContent = 'Escolha um arquivo de imagem.'; return; }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      img.hidden = false; placeholder.hidden = true; $('remove').hidden = false;
+      $('choose').textContent = '✓ Foto carregada';
+      reset(); $('status').textContent = `Imagem pronta: ${file.name}`;
+      if (noise > 0) drawNoise();
+    };
+    img.onerror = () => { $('status').textContent = 'Não foi possível abrir a imagem.'; };
+    img.src = objectUrl;
+  });
+  function reset() {
+    zoom = 1; rotation = 0; noise = 0; offsetX = 0; offsetY = 0;
+    knob.style.transform = 'translate(0,0)'; render(); clearNoise();
+  }
+  $('remove').addEventListener('click', () => {
+    img.removeAttribute('src'); img.hidden = true; placeholder.hidden = false;
+    $('remove').hidden = true; $('choose').textContent = '⊕ Selecionar Foto';
+    fileInput.value = '';
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = null; reset(); $('status').textContent = 'Imagem removida.';
+  });
+  $('zoomMinus').addEventListener('click', () => { zoom = clamp(zoom-.05,.25,3); render(); });
+  $('zoomPlus').addEventListener('click', () => { zoom = clamp(zoom+.05,.25,3); render(); });
+  $('noiseMinus').addEventListener('click', () => { noise = clamp(noise-1,0,40); render(); drawNoise(); });
+  $('noisePlus').addEventListener('click', () => { noise = clamp(noise+1,0,40); render(); drawNoise(); });
+  $('rotate').addEventListener('click', () => { rotation = (rotation+90)%360; render(); });
+  $('reset').addEventListener('click', reset);
+
+  joyPad.addEventListener('pointerdown', e => {
+    dragging = true; joyPad.setPointerCapture(e.pointerId); pointerPosition(e);
+  });
+  joyPad.addEventListener('pointermove', e => { if (dragging) pointerPosition(e); });
+  function releaseJoy() {
+    dragging = false; knob.style.transition = 'transform .16s ease';
+    knob.style.transform = 'translate(0,0)';
+  }
+  joyPad.addEventListener('pointerup', releaseJoy);
+  joyPad.addEventListener('pointercancel', releaseJoy);
+  joyPad.addEventListener('pointerdown', () => { knob.style.transition = 'none'; });
+
+  // Ruído é aplicado numa camada visual sobre a prévia, nunca sobre um fluxo de câmera.
+  let noiseCanvas = null;
+  function clearNoise() {
+    if (noiseCanvas) { noiseCanvas.remove(); noiseCanvas = null; }
+  }
+  function drawNoise() {
+    clearNoise();
+    if (!noise || img.hidden || !img.naturalWidth) return;
+    noiseCanvas = document.createElement('canvas');
+    noiseCanvas.width = 180; noiseCanvas.height = 240;
+    const ctx = noiseCanvas.getContext('2d');
+    const data = ctx.createImageData(noiseCanvas.width, noiseCanvas.height);
+    for (let i=0; i<data.data.length; i+=4) {
+      const v = Math.random()*255;
+      data.data[i] = data.data[i+1] = data.data[i+2] = v;
+      data.data[i+3] = Math.min(95, noise*2);
+    }
+    ctx.putImageData(data,0,0);
+    Object.assign(noiseCanvas.style, {
+      position:'absolute', inset:'0', width:'100%', height:'100%',
+      pointerEvents:'none', opacity:String(noise/40*.45),
+      mixBlendMode:'soft-light'
+    });
+    stage.append(noiseCanvas);
+  }
+
+  function animate() {
+    if (!$('liveMove').checked || img.hidden) { raf = 0; return; }
+    livePhase += .025;
+    img.style.translate = `${Math.sin(livePhase)*1.2}px ${Math.cos(livePhase*.8)*1.2}px`;
+    raf = requestAnimationFrame(animate);
+  }
+  $('liveMove').addEventListener('change', e => {
+    img.style.translate = '0 0';
+    if (e.target.checked && !raf) animate();
+    if (!e.target.checked && raf) { cancelAnimationFrame(raf); raf = 0; }
+  });
+  window.addEventListener('beforeunload', () => {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    if (raf) cancelAnimationFrame(raf);
+  });
+})();
+</script>
+</body>
+</html>
